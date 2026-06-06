@@ -1,0 +1,24 @@
+[project]
+name = "pipeline-legenda-video"
+version = "1.0.0"
+description = "FastAPI app para transcrever audio com Whisper e gerar videos MP4 legendados."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.110.0",
+    "httpx>=0.27.0",
+    "openai-whisper>=20231117",
+    "pydantic>=2.6.0",
+    "python-multipart>=0.0.9",
+    "sqlalchemy>=2.0.0",
+    "uvicorn[standard]>=0.27.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
