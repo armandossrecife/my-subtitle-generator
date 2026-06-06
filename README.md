@@ -1,6 +1,6 @@
 # Pipeline Legenda Video
 
-Aplicacao FastAPI para receber um video `.mp4`, transcrever o audio com OpenAI Whisper, gerar transcricao e legenda `.srt`, e produzir um novo MP4 com a legenda queimada sobre o video original.
+Aplicacao FastAPI para receber um video `.mp4` ou arquivo de audio, transcrever o audio com OpenAI Whisper, gerar transcricao e legenda `.srt`, e produzir um novo MP4 com a legenda queimada.
 
 ## Requisitos
 
@@ -33,3 +33,7 @@ Os logs da inicializacao ficam em:
 ## Paralelismo
 
 O pipeline processa cada video em um executor de background. Dentro de cada job, a validacao, transcricao e renderizacao final continuam sequenciais porque dependem dos resultados anteriores. Apos o Whisper retornar os segmentos, a geracao dos arquivos TXT e SRT roda em paralelo com `ThreadPoolExecutor`, pois essas escritas usam os mesmos dados e nao dependem uma da outra.
+
+## Entradas de audio
+
+Quando a entrada e um arquivo de audio sem stream de video, o pipeline primeiro cria em `work/<job_id>/` um MP4 intermediario com fundo preto e audio original usando FFmpeg. Esse arquivo passa a ser tratado como o video original do fluxo, e a etapa final gera outro MP4 com a legenda sincronizada queimada sobre ele.

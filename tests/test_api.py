@@ -14,9 +14,18 @@ def test_index_loads():
     assert "Pipeline Legenda Video" in response.text
 
 
-def test_upload_rejects_non_mp4(tmp_path: Path):
+def test_upload_rejects_unsupported_file(tmp_path: Path):
     response = client.post(
         "/api/upload",
         files={"file": ("sample.txt", b"hello", "text/plain")},
     )
     assert response.status_code == 400
+
+
+def test_upload_accepts_audio_file(tmp_path: Path):
+    response = client.post(
+        "/api/upload",
+        files={"file": ("sample.mp3", b"audio-bytes", "audio/mpeg")},
+    )
+    assert response.status_code == 200
+    assert response.json()["original_filename"] == "sample.mp3"

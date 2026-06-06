@@ -30,15 +30,15 @@
       <main class="main-content">
         <section id="uploadSection" class="content-section active">
           <div class="section-heading">
-            <h2>Entrada de video</h2>
-            <p>Envie um arquivo MP4 com audio para criar o video final legendado.</p>
+            <h2>Entrada de mídia</h2>
+            <p>Envie um arquivo MP4 ou áudio para criar o video final legendado.</p>
           </div>
 
           <div class="glass-panel">
             <form id="uploadForm" class="upload-form">
-              <label for="videoFile" class="form-label">Arquivo .mp4</label>
-              <input id="videoFile" class="form-control form-control-lg" type="file" accept="video/mp4" required />
-              <button id="uploadButton" class="btn btn-light mt-3" type="submit">Enviar video</button>
+              <label for="videoFile" class="form-label">Arquivo de vídeo ou áudio</label>
+              <input id="videoFile" class="form-control form-control-lg" type="file" accept="video/mp4,audio/*,.m4a,.mp3,.wav,.aac,.flac,.ogg,.opus" required />
+              <button id="uploadButton" class="btn btn-light mt-3" type="submit">Enviar mídia</button>
             </form>
 
             <div class="progress mt-4" role="progressbar" aria-label="Progresso de upload">
@@ -76,8 +76,8 @@
             <div class="glass-panel">
               <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
                 <div>
-                  <h3>Video selecionado</h3>
-                  <p id="selectedVideoText" class="muted-text">Nenhum video enviado nesta sessao.</p>
+                  <h3>Mídia selecionada</h3>
+                  <p id="selectedVideoText" class="muted-text">Nenhuma mídia enviada nesta sessao.</p>
                 </div>
                 <span id="statusBadge" class="status-badge">aguardando</span>
               </div>

@@ -27,6 +27,7 @@ except ImportError:
 @dataclass(frozen=True)
 class PipelineArtifacts:
     workdir: Path
+    original_video: Path
     transcript_txt: Path
     transcript_timestamped_txt: Path
     subtitle_srt: Path
@@ -55,6 +56,7 @@ def artifacts_for(job: VideoJob) -> PipelineArtifacts:
     base_name = Path(job.stored_filename).stem
     return PipelineArtifacts(
         workdir=workdir,
+        original_video=workdir / f"{base_name}_video_original.mp4",
         transcript_txt=workdir / f"{base_name}_transcricao.txt",
         transcript_timestamped_txt=workdir / f"{base_name}_transcricao_com_tempo.txt",
         subtitle_srt=workdir / f"{base_name}_legenda.srt",
@@ -280,14 +282,13 @@ def build_burn_command(ffmpeg: str, input_file: Path, artifacts: PipelineArtifac
     ]
 
 
-def build_audio_only_command(
+def build_audio_to_video_command(
     ffmpeg: str,
     input_file: Path,
     artifacts: PipelineArtifacts,
     duration: float,
     audio_codec: str = "copy",
 ) -> list[str]:
-    subtitle_filter = f"subtitles='{escape_filter_path(artifacts.subtitle_srt)}':force_style='{build_force_style()}'"
     command = [
         ffmpeg,
         "-y",
@@ -297,8 +298,6 @@ def build_audio_only_command(
         "color=c=black:s=1920x1080:r=30",
         "-i",
         str(input_file),
-        "-vf",
-        subtitle_filter,
         "-map",
         "0:v:0",
         "-map",
@@ -316,35 +315,62 @@ def build_audio_only_command(
     ]
     if audio_codec == "aac":
         command.extend(["-b:a", "160k"])
-    command.extend(["-shortest", "-t", f"{duration:.3f}", "-movflags", "+faststart", str(artifacts.output_video)])
+    command.extend(["-shortest", "-t", f"{duration:.3f}", "-movflags", "+faststart", str(artifacts.original_video)])
     return command
 
 
-def burn_subtitles(
+def convert_audio_to_original_video(
     ffmpeg: str,
+    ffprobe: str,
     input_file: Path,
     artifacts: PipelineArtifacts,
     media: MediaInfo,
     logger: JobLogger,
-) -> None:
-    if media.has_video:
-        logger.log("Gerando vídeo final com legenda queimada sobre o vídeo original.")
-        command = build_burn_command(ffmpeg, input_file, artifacts)
-    else:
-        logger.log("Entrada sem stream de vídeo. Gerando vídeo com fundo preto, áudio original e legenda.")
-        command = build_audio_only_command(ffmpeg, input_file, artifacts, media.duration)
+) -> tuple[Path, MediaInfo]:
+    logger.log("Entrada sem stream de vídeo. Convertendo áudio para vídeo original intermediário via FFmpeg.")
+    logger.log(f"Vídeo original intermediário: {artifacts.original_video}")
+    command = build_audio_to_video_command(ffmpeg, input_file, artifacts, media.duration)
     try:
         run_command(command, logger)
     except RuntimeError:
-        logger.log("Falha ao copiar áudio original. Tentando gerar saída com áudio AAC.", "WARNING")
-        if media.has_video:
-            fallback = command.copy()
-            audio_index = fallback.index("-c:a") + 1
-            fallback[audio_index] = "aac"
-            fallback.insert(audio_index + 1, "-b:a")
-            fallback.insert(audio_index + 2, "160k")
-        else:
-            fallback = build_audio_only_command(ffmpeg, input_file, artifacts, media.duration, audio_codec="aac")
+        logger.log("Falha ao copiar áudio para o vídeo intermediário. Tentando converter áudio para AAC.", "WARNING")
+        fallback = build_audio_to_video_command(ffmpeg, input_file, artifacts, media.duration, audio_codec="aac")
+        run_command(fallback, logger)
+    converted_media = inspect_media(ffprobe, artifacts.original_video, logger)
+    if not converted_media.has_audio or not converted_media.has_video:
+        raise RuntimeError(
+            f"Vídeo original intermediário inválido. vídeo={converted_media.has_video}, áudio={converted_media.has_audio}"
+        )
+    logger.log("Conversão áudio -> vídeo original intermediário concluída com sucesso.")
+    return artifacts.original_video, converted_media
+
+
+def prepare_original_video(
+    ffmpeg: str,
+    ffprobe: str,
+    input_file: Path,
+    artifacts: PipelineArtifacts,
+    media: MediaInfo,
+    logger: JobLogger,
+) -> tuple[Path, MediaInfo]:
+    if media.has_video:
+        logger.log("Entrada já possui stream de vídeo. Usando arquivo enviado como vídeo original.")
+        return input_file, media
+    return convert_audio_to_original_video(ffmpeg, ffprobe, input_file, artifacts, media, logger)
+
+
+def burn_subtitles(ffmpeg: str, original_video: Path, artifacts: PipelineArtifacts, logger: JobLogger) -> None:
+    logger.log("Gerando vídeo final com legenda queimada sobre o vídeo original.")
+    command = build_burn_command(ffmpeg, original_video, artifacts)
+    try:
+        run_command(command, logger)
+    except RuntimeError:
+        logger.log("Falha ao copiar áudio original. Tentando gerar saída final com áudio AAC.", "WARNING")
+        fallback = command.copy()
+        audio_index = fallback.index("-c:a") + 1
+        fallback[audio_index] = "aac"
+        fallback.insert(audio_index + 1, "-b:a")
+        fallback.insert(audio_index + 2, "160k")
         run_command(fallback, logger)
     logger.log("Vídeo final gerado com sucesso.")
 
@@ -381,6 +407,7 @@ def run_video_pipeline(job_id: str, model_name: str = "small", language: str = "
 
         media = inspect_media(ffprobe, input_file, logger)
         validate_input_media(media)
+        original_video, _ = prepare_original_video(ffmpeg, ffprobe, input_file, artifacts, media, logger)
         result = transcribe_with_whisper(input_file, model_name, language, logger)
 
         logger.log("Gerando TXT e SRT em paralelo.")
@@ -390,7 +417,7 @@ def run_video_pipeline(job_id: str, model_name: str = "small", language: str = "
             transcript_future.result()
             srt_future.result()
 
-        burn_subtitles(ffmpeg, input_file, artifacts, media, logger)
+        burn_subtitles(ffmpeg, original_video, artifacts, logger)
         validate_output(ffprobe, artifacts, logger)
 
         job.output_path = str(artifacts.output_video)

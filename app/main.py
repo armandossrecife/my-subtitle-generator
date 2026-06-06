@@ -20,7 +20,7 @@ from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from app.config import (
-    ALLOWED_VIDEO_EXTENSIONS,
+    ALLOWED_INPUT_EXTENSIONS,
     DEFAULT_LANGUAGE,
     DEFAULT_WHISPER_MODEL,
     OUTPUT_DIR,
@@ -122,11 +122,11 @@ def index() -> str:
 async def upload_video(file: UploadFile = File(...), db: Session = Depends(get_db)) -> VideoJob:
     original_name = sanitize_filename(file.filename or "video.mp4")
     extension = Path(original_name).suffix.lower()
-    if extension not in ALLOWED_VIDEO_EXTENSIONS:
-        raise HTTPException(status_code=400, detail="Envie um arquivo .mp4.")
+    if extension not in ALLOWED_INPUT_EXTENSIONS:
+        raise HTTPException(status_code=400, detail="Envie um arquivo de vídeo .mp4 ou áudio suportado.")
 
     content_type = file.content_type or mimetypes.guess_type(original_name)[0] or "application/octet-stream"
-    if content_type != "video/mp4":
+    if not (content_type.startswith("video/") or content_type.startswith("audio/")):
         app_logger.warning("Upload com MIME type inesperado: %s", content_type)
 
     job_id = str(uuid.uuid4())

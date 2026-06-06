@@ -5,7 +5,7 @@ import pytest
 from app.pipeline import (
     MediaInfo,
     PipelineArtifacts,
-    build_audio_only_command,
+    build_audio_to_video_command,
     format_srt_timestamp,
     validate_input_media,
     wrap_caption,
@@ -34,18 +34,20 @@ def test_validate_input_media_rejects_missing_audio():
         validate_input_media(media)
 
 
-def test_build_audio_only_command_uses_black_background_and_input_audio(tmp_path: Path):
+def test_build_audio_to_video_command_creates_original_video(tmp_path: Path):
     artifacts = PipelineArtifacts(
         workdir=tmp_path,
+        original_video=tmp_path / "video_original.mp4",
         transcript_txt=tmp_path / "transcricao.txt",
         transcript_timestamped_txt=tmp_path / "transcricao_tempo.txt",
         subtitle_srt=tmp_path / "legenda.srt",
         output_video=tmp_path / "saida.mp4",
     )
 
-    command = build_audio_only_command("ffmpeg", tmp_path / "entrada.mp4", artifacts, duration=12.345)
+    command = build_audio_to_video_command("ffmpeg", tmp_path / "entrada.mp3", artifacts, duration=12.345)
 
     assert "color=c=black:s=1920x1080:r=30" in command
     assert command[command.index("-map") + 1] == "0:v:0"
     assert "1:a:0" in command
     assert "12.345" in command
+    assert str(artifacts.original_video) in command
