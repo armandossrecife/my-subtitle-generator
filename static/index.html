@@ -72,15 +72,13 @@
             <p>Gere o video final e acompanhe os eventos criticos do pipeline.</p>
           </div>
 
-          <div class="process-grid">
-            <div class="glass-panel">
-              <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
+            <div class="glass-panel table-panel">
                 <div>
                   <h3>Mídia selecionada</h3>
                   <p id="selectedVideoText" class="muted-text">Nenhuma mídia enviada nesta sessao.</p>
                 </div>
                 <span id="statusBadge" class="status-badge">aguardando</span>
-              </div>
+
               <div class="row g-3 mt-1">
                 <div class="col-md-6">
                   <label class="form-label" for="modelInput">Modelo Whisper</label>
@@ -101,14 +99,12 @@
               <a id="downloadLink" class="btn btn-light mt-4 ms-2 d-none" href="#">Download</a>
             </div>
 
-            <div class="glass-panel log-panel">
-              <div class="d-flex justify-content-between align-items-center">
+            <div class="glass-panel log-panel mt-4">
                 <h3>Logs em tempo real</h3>
                 <button id="clearLogsButton" class="btn btn-sm btn-outline-light">Limpar</button>
-              </div>
               <pre id="logOutput" class="log-output" aria-live="polite"></pre>
             </div>
-          </div>
+          
         </section>
 
         <section id="historySection" class="content-section">
