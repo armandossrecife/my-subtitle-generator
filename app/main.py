@@ -31,7 +31,7 @@ from app.config import (
 from app.database import SessionLocal, get_db, init_database
 from app.logging_utils import configure_application_logger, create_log
 from app.models import DownloadRecord, ProcessingLog, VideoJob
-from app.pipeline import run_video_pipeline
+from app.pipeline import artifacts_for, run_video_pipeline
 from app.schemas import DownloadRecordOut, FrontendLogIn, ProcessRequest, ProcessingLogOut, VideoJobOut
 
 
@@ -275,3 +275,41 @@ def download_video(job_id: str, db: Session = Depends(get_db)) -> FileResponse:
     db.commit()
     create_log(job.id, "backend", "INFO", f"Download solicitado: {output_path.name}", db)
     return FileResponse(output_path, media_type="video/mp4", filename=output_path.name)
+
+
+def ensure_completed_job(job_id: str, db: Session) -> VideoJob:
+    job = db.get(VideoJob, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Vídeo não encontrado.")
+    if job.status != "completed":
+        raise HTTPException(status_code=409, detail="Artefatos disponíveis apenas após conclusão do processamento.")
+    return job
+
+
+def ensure_work_artifact(path: Path, workdir: Path) -> Path:
+    resolved_path = path.resolve()
+    resolved_workdir = workdir.resolve()
+    if not resolved_path.exists() or not resolved_path.is_file():
+        raise HTTPException(status_code=404, detail="Artefato não encontrado.")
+    if resolved_workdir not in resolved_path.parents:
+        raise HTTPException(status_code=403, detail="Caminho de artefato inválido.")
+    return resolved_path
+
+
+@app.get("/api/videos/{job_id}/subtitle/download")
+def download_subtitle(job_id: str, db: Session = Depends(get_db)) -> FileResponse:
+    job = ensure_completed_job(job_id, db)
+    artifacts = artifacts_for(job)
+    subtitle_path = Path(job.subtitle_path) if job.subtitle_path else artifacts.subtitle_srt
+    resolved_path = ensure_work_artifact(subtitle_path, artifacts.workdir)
+    create_log(job.id, "backend", "INFO", f"Download de legenda solicitado: {resolved_path.name}", db)
+    return FileResponse(resolved_path, media_type="application/x-subrip", filename=resolved_path.name)
+
+
+@app.get("/api/videos/{job_id}/transcript-timed/download")
+def download_timed_transcript(job_id: str, db: Session = Depends(get_db)) -> FileResponse:
+    job = ensure_completed_job(job_id, db)
+    artifacts = artifacts_for(job)
+    resolved_path = ensure_work_artifact(artifacts.transcript_timestamped_txt, artifacts.workdir)
+    create_log(job.id, "backend", "INFO", f"Download de transcrição com tempo solicitado: {resolved_path.name}", db)
+    return FileResponse(resolved_path, media_type="text/plain", filename=resolved_path.name)

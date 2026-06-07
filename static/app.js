@@ -209,6 +209,12 @@ async function refreshHistory() {
       const output = video.status === "completed"
         ? `<a class="link-light" href="/api/videos/${video.id}/download">baixar</a>`
         : "-";
+      const subtitle = video.status === "completed"
+        ? `<a class="link-light" href="/api/videos/${video.id}/subtitle/download">baixar .srt</a>`
+        : "-";
+      const timedTranscript = video.status === "completed"
+        ? `<a class="link-light" href="/api/videos/${video.id}/transcript-timed/download">baixar .txt</a>`
+        : "-";
       return `
         <tr>
           <td><button class="btn btn-sm btn-outline-light" data-job="${video.id}">${video.id.slice(0, 8)}</button></td>
@@ -216,6 +222,8 @@ async function refreshHistory() {
           <td>${formatBytes(video.file_size)}</td>
           <td>${video.status}</td>
           <td>${output}</td>
+          <td>${subtitle}</td>
+          <td>${timedTranscript}</td>
           <td><button class="btn btn-sm btn-light" data-logs="${video.id}">ver logs</button></td>
         </tr>
       `;
